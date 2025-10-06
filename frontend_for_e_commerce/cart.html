@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shopping Cart - E-Commerce Store</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar">
+        <div class="container">
+            <div class="nav-brand">
+                <a href="index.html">E-Commerce</a>
+            </div>
+            <ul class="nav-menu">
+                <li><a href="index.html">Home</a></li>
+                <li><a href="products.html">Products</a></li>
+                <li><a href="cart.html" class="active">Cart</a></li>
+                <li>
+                    <span id="username"></span>
+                    <button onclick="logout()" class="btn-logout">Logout</button>
+                </li>
+            </ul>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="container">
+        <h1>Shopping Cart</h1>
+
+        <div id="cartContainer"></div>
+
+        <div id="cartSummary" class="cart-summary" style="display: none;">
+            <h2>Order Summary</h2>
+            <p>Total Items: <span id="totalItems">0</span></p>
+            <p class="total-price">Total: $<span id="totalPrice">0.00</span></p>
+            <button onclick="proceedToCheckout()" class="btn btn-primary btn-block">
+                Proceed to Checkout
+            </button>
+            <a href="products.html" class="btn btn-secondary btn-block">
+                Continue Shopping
+            </a>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer>
+        <div class="container">
+            <p>&copy; 2024 E-Commerce Store. All rights reserved.</p>
+        </div>
+    </footer>
+
+    <!-- Scripts -->
+    <script src="js/config.js"></script>
+    <script src="js/api.js"></script>
+    <script>
+        // Check authentication
+        if (!isLoggedIn()) {
+            window.location.href = 'login.html';
+        }
+
+        const user = getCurrentUser();
+        document.getElementById('username').textContent = user.username;
+
+        // Load cart items
+        async function loadCart() {
+            showLoading('cartContainer');
+            
+            const result = await getCartItems();
+            
+            if (result.success) {
+                if (result.data.length === 0) {
+                    document.getElementById('cartContainer').innerHTML = `
+                        <div class="empty-cart">
+                            <h2>Your cart is empty</h2>
+                            <a href="products.html" class="btn btn-primary">Start Shopping</a>
+                        </div>
+                    `;
+                } else {
+                    displayCartItems(result.data);
+                    displayCartSummary(result.summary);
+                }
+            } else {
+                document.getElementById('cartContainer').innerHTML = `
+                    <p class="error">${result.message}</p>
+                `;
+            }
+        }
+
+        // Display cart items
+        function displayCartItems(items) {
+            const container = document.getElementById('cartContainer');
+            container.innerHTML = '<table class="cart-table"><thead><tr><th>Product</th><th>Price</th><th>Quantity</th><th>Subtotal</th><th>Action</th></tr></thead><tbody></tbody></table>';
+            
+            const tbody = container.querySelector('tbody');
+            
+            items.forEach(item => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>
+                        <div class="cart-product">
+                            <img src="${API_BASE_URL}/../uploads/products/${item.image}" alt="${item.name}">
+                            <span>${item.name}</span>
+                        </div>
+                    </td>
+                    <td>$${parseFloat(item.price).toFixed(2)}</td>
+                    <td>
+                        <input type="number" 
+                               value="${item.quantity}" 
+                               min="1" 
+                               max="${item.stock}"
+                               onchange="updateQuantity(${item.id}, this.value)"
+                               class="qty-input">
+                    </td>
+                    <td>$${parseFloat(item.subtotal).toFixed(2)}</td>
+                    <td>
+                        <button onclick="removeItem(${item.id})" class="btn btn-danger btn-sm">
+                            Remove
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+
+        // Display cart summary
+        function displayCartSummary(summary) {
+            document.getElementById('cartSummary').style.display = 'block';
+            document.getElementById('totalItems').textContent = summary.count;
+            document.getElementById('totalPrice').textContent = parseFloat(summary.total).toFixed(2);
+        }
+
+        // Update quantity
+        async function updateQuantity(cartId, quantity) {
+            const result = await updateCartItem(cartId, parseInt(quantity));
+            
+            if (result.success) {
+                showNotification('Cart updated!', 'success');
+                loadCart();
+            } else {
+                showNotification(result.message, 'error');
+            }
+        }
+
+        // Remove item
+        async function removeItem(cartId) {
+            if (!confirm('Remove this item from cart?')) return;
+            
+            const result = await removeCartItem(cartId);
+            
+            if (result.success) {
+                showNotification('Item removed!', 'success');
+                loadCart();
+            } else {
+                showNotification(result.message, 'error');
+            }
+        }
+
+        // Proceed to checkout
+        async function proceedToCheckout() {
+            const result = await createOrder();
+            
+            if (result.success) {
+                showNotification('Order placed successfully!', 'success');
+                setTimeout(() => {
+                    window.location.href = `order-success.html?id=${result.data.order_id}`;
+                }, 1500);
+            } else {
+                showNotification(result.message, 'error');
+            }
+        }
+
+        // Initialize
+        loadCart();
+    </script>
+</body>
+</html>

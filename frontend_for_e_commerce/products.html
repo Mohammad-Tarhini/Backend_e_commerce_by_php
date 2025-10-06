@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Products - E-Commerce Store</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <!-- Navigation (same as index.html) -->
+    <nav class="navbar">
+        <div class="container">
+            <div class="nav-brand">
+                <a href="index.html">E-Commerce</a>
+            </div>
+            <ul class="nav-menu">
+                <li><a href="index.html">Home</a></li>
+                <li><a href="products.html" class="active">Products</a></li>
+                <li id="cartLink" style="display: none;">
+                    <a href="cart.html">Cart (<span id="cartCount">0</span>)</a>
+                </li>
+                <li id="loginLink"><a href="login.html">Login</a></li>
+                <li id="registerLink"><a href="register.html">Register</a></li>
+                <li id="profileLink" style="display: none;">
+                    <span id="username"></span>
+                    <button onclick="logout()" class="btn-logout">Logout</button>
+                </li>
+            </ul>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="container">
+        <h1>Our Products</h1>
+
+        <!-- Search and Filters -->
+        <div class="filters-section">
+            <form id="searchForm" class="search-form">
+                <input type="text" 
+                       id="searchInput" 
+                       placeholder="Search products..." 
+                       class="search-input">
+                <button type="submit" class="btn btn-primary">Search</button>
+                <button type="button" onclick="clearSearch()" class="btn">Clear</button>
+            </form>
+        </div>
+
+        <!-- Products Grid -->
+        <div id="productsContainer" class="products-grid"></div>
+
+        <!-- Pagination -->
+        <div id="pagination" class="pagination"></div>
+    </main>
+
+    <!-- Footer -->
+    <footer>
+        <div class="container">
+            <p>&copy; 2024 E-Commerce Store. All rights reserved.</p>
+        </div>
+    </footer>
+
+    <!-- Scripts -->
+    <script src="js/config.js"></script>
+    <script src="js/api.js"></script>
+    <script>
+        let currentPage = 1;
+        let currentSearch = '';
+
+        // Check authentication
+        function checkAuth() {
+            if (isLoggedIn()) {
+                document.getElementById('loginLink').style.display = 'none';
+                document.getElementById('registerLink').style.display = 'none';
+                document.getElementById('cartLink').style.display = 'block';
+                document.getElementById('profileLink').style.display = 'block';
+                
+                const user = getCurrentUser();
+                document.getElementById('username').textContent = user.username;
+                
+                updateCartCount();
+            }
+        }
+
+        // Update cart count
+        async function updateCartCount() {
+            if (isLoggedIn()) {
+                const result = await getCartItems();
+                if (result.success) {
+                    document.getElementById('cartCount').textContent = result.summary.count;
+                }
+            }
+        }
+
+        // Load products
+        async function loadProducts(search = '') {
+            showLoading('productsContainer');
+            
+            const result = await getProducts(search);
+            
+            if (result.success) {
+                displayProducts(result.data);
+                displayPagination(result.pagination);
+            } else {
+                document.getElementById('productsContainer').innerHTML = 
+                    `<p class="error">${result.message}</p>`;
+            }
+        }
+
+        // Display products
+        function displayProducts(products) {
+            const container = document.getElementById('productsContainer');
+            container.innerHTML = '';
+
+            if (products.length === 0) {
+                container.innerHTML = '<p>No products found</p>';
+                return;
+            }
+
+            products.forEach(product => {
+                const card = document.createElement('div');
+                card.className = 'product-card';
+                
+                const inStock = product.stock > 0;
+                
+                card.innerHTML = `
+                    <img src="${API_BASE_URL}/../uploads/products/${product.image}" 
+                         alt="${product.name}"
+                         onerror="this.src='assets/images/default.jpg'">
+                    <h3>${product.name}</h3>
+                    <p class="description">${product.description.substring(0, 100)}...</p>
+                    <p class="price">$${parseFloat(product.price).toFixed(2)}</p>
+                    <p class="stock ${inStock ? 'in-stock' : 'out-of-stock'}">
+                        ${inStock ? `In Stock: ${product.stock}` : 'Out of Stock'}
+                    </p>
+                    ${inStock ? `
+                        <div class="product-actions">
+                            <input type="number" id="qty-${product.id}" value="1" min="1" max="${product.stock}" class="qty-input">
+                            <button onclick="addProductToCart(${product.id})" class="btn btn-primary">
+                                Add to Cart
+                            </button>
+                        </div>
+                    ` : `
+                        <button class="btn btn-disabled" disabled>Out of Stock</button>
+                    `}
+                    <a href="product-detail.html?id=${product.id}" class="btn btn-link">View Details</a>
+                `;
+                
+                container.appendChild(card);
+            });
+        }
+
+        // Display pagination
+        function displayPagination(pagination) {
+            const container = document.getElementById('pagination');
+            container.innerHTML = '';
+
+            if (pagination.total_pages <= 1) return;
+
+            for (let i = 1; i <= pagination.total_pages; i++) {
+                const btn = document.createElement('button');
+                btn.textContent = i;
+                btn.className = i === pagination.page ? 'btn active' : 'btn';
+                btn.onclick = () => {
+                    currentPage = i;
+                    loadProducts(currentSearch);
+                };
+                container.appendChild(btn);
+            }
+        }
+
+        // Add to cart
+        async function addProductToCart(productId) {
+            if (!isLoggedIn()) {
+                showNotification('Please login to add items to cart', 'error');
+                setTimeout(() => {
+                    window.location.href = 'login.html';
+                }, 1500);
+                return;
+            }
+
+            const quantity = parseInt(document.getElementById(`qty-${productId}`).value);
+            
+            const result = await addToCart(productId, quantity);
+            
+            if (result.success) {
+                showNotification('Product added to cart!', 'success');
+                updateCartCount();
+            } else {
+                showNotification(result.message, 'error');
+            }
+        }
+
+        // Search products
+        document.getElementById('searchForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            currentSearch = document.getElementById('searchInput').value;
+            currentPage = 1;
+            loadProducts(currentSearch);
+        });
+
+        // Clear search
+        function clearSearch() {
+            document.getElementById('searchInput').value = '';
+            currentSearch = '';
+            currentPage = 1;
+            loadProducts();
+        }
+
+        // Initialize
+        checkAuth();
+        loadProducts();
+    </script>
+</body>
+</html>

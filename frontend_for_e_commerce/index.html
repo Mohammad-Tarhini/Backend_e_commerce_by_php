@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>E-Commerce Store</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar">
+        <div class="container">
+            <div class="nav-brand">
+                <a href="index.html">E-Commerce</a>
+            </div>
+            <ul class="nav-menu">
+                <li><a href="index.html">Home</a></li>
+                <li><a href="products.html">Products</a></li>
+                <li id="cartLink" style="display: none;">
+                    <a href="cart.html">Cart (<span id="cartCount">0</span>)</a>
+                </li>
+                <li id="loginLink"><a href="login.html">Login</a></li>
+                <li id="registerLink"><a href="register.html">Register</a></li>
+                <li id="profileLink" style="display: none;">
+                    <span id="username"></span>
+                    <button onclick="logout()" class="btn-logout">Logout</button>
+                </li>
+            </ul>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section class="hero">
+        <div class="container">
+            <h1>Welcome to Our Store</h1>
+            <p>Find the best products at great prices</p>
+            <a href="products.html" class="btn btn-primary">Shop Now</a>
+        </div>
+    </section>
+
+    <!-- Featured Products -->
+    <section class="featured-products">
+        <div class="container">
+            <h2>Featured Products</h2>
+            <div id="featuredProducts" class="products-grid"></div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer>
+        <div class="container">
+            <p>&copy; 2024 E-Commerce Store. All rights reserved.</p>
+        </div>
+    </footer>
+
+    <!-- Scripts -->
+    <script src="js/config.js"></script>
+    <script src="js/api.js"></script>
+    <script>
+        // Check authentication
+        function checkAuth() {
+            if (isLoggedIn()) {
+                document.getElementById('loginLink').style.display = 'none';
+                document.getElementById('registerLink').style.display = 'none';
+                document.getElementById('cartLink').style.display = 'block';
+                document.getElementById('profileLink').style.display = 'block';
+                
+                const user = getCurrentUser();
+                document.getElementById('username').textContent = user.username;
+                
+                updateCartCount();
+            }
+        }
+
+        // Update cart count
+        async function updateCartCount() {
+            if (isLoggedIn()) {
+                const result = await getCartItems();
+                if (result.success) {
+                    const count = result.summary.count;
+                    document.getElementById('cartCount').textContent = count;
+                }
+            }
+        }
+
+        // Load featured products
+        async function loadFeaturedProducts() {
+            showLoading('featuredProducts');
+            
+            const result = await getProducts();
+            
+            if (result.success) {
+                displayProducts(result.data.slice(0, 8)); // Show first 8 products
+            } else {
+                document.getElementById('featuredProducts').innerHTML = 
+                    '<p>Failed to load products</p>';
+            }
+        }
+
+        // Display products
+        function displayProducts(products) {
+            const container = document.getElementById('featuredProducts');
+            container.innerHTML = '';
+
+            products.forEach(product => {
+                const card = document.createElement('div');
+                card.className = 'product-card';
+                card.innerHTML = `
+                    <img src="${API_BASE_URL}/../uploads/products/${product.image}" 
+                         alt="${product.name}"
+                         onerror="this.src='assets/images/default.jpg'">
+                    <h3>${product.name}</h3>
+                    <p class="price">$${parseFloat(product.price).toFixed(2)}</p>
+                    <a href="product-detail.html?id=${product.id}" class="btn">View Details</a>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        // Initialize page
+        checkAuth();
+        loadFeaturedProducts();
+    </script>
+</body>
+</html>
