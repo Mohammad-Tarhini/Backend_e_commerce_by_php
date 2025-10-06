@@ -1,6 +1,6 @@
 <?php
 require_once '../../middleware/cors.php';
-require_once '../../middleware/auth.php';
+require_once '../../middleware/autho.php';
 require_once '../../config/Database.php';
 require_once '../../classes/User.php';
 
